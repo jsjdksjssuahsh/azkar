@@ -16,7 +16,8 @@ jobs:
           gradle-version: '8.7'
       - name: Create project
         run: |
-          mkdir -p app/src/main/java/com/azkar/sebha
+          P=app/src/main/java/com/azkar/sebha
+          mkdir -p $P app/src/main/res/drawable
 
           cat > settings.gradle <<'EOF'
           pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
@@ -43,8 +44,8 @@ jobs:
                   applicationId 'com.azkar.sebha'
                   minSdk 23
                   targetSdk 34
-                  versionCode 1
-                  versionName '1.0'
+                  versionCode 2
+                  versionName '2.0'
               }
               compileOptions {
                   sourceCompatibility JavaVersion.VERSION_17
@@ -54,10 +55,30 @@ jobs:
           }
           EOF
 
+          cat > app/src/main/res/drawable/icon.xml <<'EOF'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="48dp" android:height="48dp"
+              android:viewportWidth="48" android:viewportHeight="48">
+              <path android:fillColor="#1B5E4A" android:pathData="M24,2a22,22 0,1 0,0.1 0z"/>
+              <path android:fillColor="#E8C66A" android:pathData="M28,10A14,14 0,1 0,38 31A12,12 0,0 1,28 10z"/>
+          </vector>
+          EOF
+
+          cat > app/src/main/res/drawable/moon.xml <<'EOF'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="24dp" android:height="24dp"
+              android:viewportWidth="48" android:viewportHeight="48">
+              <path android:fillColor="#FFFFFF" android:pathData="M28,6A19,19 0,1 0,42 34A16,16 0,0 1,28 6z"/>
+          </vector>
+          EOF
+
           cat > app/src/main/AndroidManifest.xml <<'EOF'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+              <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
               <application
                   android:label="أذكار وسبحة"
+                  android:icon="@drawable/icon"
                   android:supportsRtl="true"
                   android:theme="@android:style/Theme.Material.Light.NoActionBar">
                   <activity android:name=".MainActivity" android:exported="true">
@@ -66,134 +87,413 @@ jobs:
                           <category android:name="android.intent.category.LAUNCHER" />
                       </intent-filter>
                   </activity>
+                  <receiver android:name=".Reminder" android:exported="false">
+                      <intent-filter>
+                          <action android:name="android.intent.action.BOOT_COMPLETED" />
+                      </intent-filter>
+                  </receiver>
               </application>
           </manifest>
           EOF
 
-          cat > app/src/main/java/com/azkar/sebha/MainActivity.kt <<'EOF'
+          cat > $P/Reminder.kt <<'EOF'
           package com.azkar.sebha
 
-          import android.app.Activity
+          import android.app.*
+          import android.content.*
+          import android.os.Build
+          import java.util.Calendar
+
+          class Reminder : BroadcastReceiver() {
+              override fun onReceive(c: Context, i: Intent) {
+                  if (i.action == Intent.ACTION_BOOT_COMPLETED) { schedule(c); return }
+                  val m = c.getSystemService(NotificationManager::class.java)
+                  val b = if (Build.VERSION.SDK_INT >= 26) {
+                      m.createNotificationChannel(NotificationChannel("azkar", "تذكير الأذكار",
+                          NotificationManager.IMPORTANCE_DEFAULT))
+                      Notification.Builder(c, "azkar")
+                  } else Notification.Builder(c)
+                  val id = i.getIntExtra("id", 0)
+                  val open = PendingIntent.getActivity(c, 0, Intent(c, MainActivity::class.java),
+                      PendingIntent.FLAG_IMMUTABLE)
+                  m.notify(id, b.setSmallIcon(R.drawable.moon)
+                      .setContentTitle(if (id == 0) "أذكار الصباح" else "أذكار المساء")
+                      .setContentText("حان وقت الذكر")
+                      .setContentIntent(open).setAutoCancel(true).build())
+              }
+
+              companion object {
+                  fun schedule(c: Context) {
+                      val p = c.getSharedPreferences("app", 0)
+                      val alarms = c.getSystemService(AlarmManager::class.java)
+                      for (id in 0..1) {
+                          val pi = PendingIntent.getBroadcast(c, id,
+                              Intent(c, Reminder::class.java).putExtra("id", id),
+                              PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+                          alarms.cancel(pi)
+                          if (!p.getBoolean("remind", false)) continue
+                          val t = Calendar.getInstance()
+                          t.set(Calendar.HOUR_OF_DAY, p.getInt("h$id", if (id == 0) 6 else 17))
+                          t.set(Calendar.MINUTE, p.getInt("m$id", 0))
+                          t.set(Calendar.SECOND, 0)
+                          if (t.timeInMillis <= System.currentTimeMillis()) t.add(Calendar.DATE, 1)
+                          alarms.setInexactRepeating(AlarmManager.RTC_WAKEUP, t.timeInMillis,
+                              AlarmManager.INTERVAL_DAY, pi)
+                      }
+                  }
+              }
+          }
+          EOF
+
+          cat > $P/Data.kt <<'EOF'
+          package com.azkar.sebha
+
+          class Z(val t: String, val n: Int, val s: String)
+
+          private val kursi = Z("﴿اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ ۚ لَا تَأْخُذُهُ سِنَةٌ وَلَا نَوْمٌ ۚ لَهُ مَا فِي السَّمَاوَاتِ وَمَا فِي الْأَرْضِ ۗ مَنْ ذَا الَّذِي يَشْفَعُ عِنْدَهُ إِلَّا بِإِذْنِهِ ۚ يَعْلَمُ مَا بَيْنَ أَيْدِيهِمْ وَمَا خَلْفَهُمْ ۖ وَلَا يُحِيطُونَ بِشَيْءٍ مِنْ عِلْمِهِ إِلَّا بِمَا شَاءَ ۚ وَسِعَ كُرْسِيُّهُ السَّمَاوَاتِ وَالْأَرْضَ ۖ وَلَا يَئُودُهُ حِفْظُهُمَا ۚ وَهُوَ الْعَلِيُّ الْعَظِيمُ﴾", 1, "البقرة 255")
+          private val quls = listOf(
+              Z("﴿قُلْ هُوَ اللَّهُ أَحَدٌ ۝ اللَّهُ الصَّمَدُ ۝ لَمْ يَلِدْ وَلَمْ يُولَدْ ۝ وَلَمْ يَكُنْ لَهُ كُفُوًا أَحَدٌ﴾", 3, "سورة الإخلاص - أبو داود والترمذي"),
+              Z("﴿قُلْ أَعُوذُ بِرَبِّ الْفَلَقِ ۝ مِنْ شَرِّ مَا خَلَقَ ۝ وَمِنْ شَرِّ غَاسِقٍ إِذَا وَقَبَ ۝ وَمِنْ شَرِّ النَّفَّاثَاتِ فِي الْعُقَدِ ۝ وَمِنْ شَرِّ حَاسِدٍ إِذَا حَسَدَ﴾", 3, "سورة الفلق - أبو داود والترمذي"),
+              Z("﴿قُلْ أَعُوذُ بِرَبِّ النَّاسِ ۝ مَلِكِ النَّاسِ ۝ إِلَٰهِ النَّاسِ ۝ مِنْ شَرِّ الْوَسْوَاسِ الْخَنَّاسِ ۝ الَّذِي يُوَسْوِسُ فِي صُدُورِ النَّاسِ ۝ مِنَ الْجِنَّةِ وَالنَّاسِ﴾", 3, "سورة الناس - أبو داود والترمذي"))
+          private val tahlil = "لا إله إلا الله وحده لا شريك له، له الملك وله الحمد وهو على كل شيء قدير"
+          private val daily = listOf(
+              Z("اللهم أنت ربي لا إله إلا أنت، خلقتني وأنا عبدك، وأنا على عهدك ووعدك ما استطعت، أعوذ بك من شر ما صنعت، أبوء لك بنعمتك علي، وأبوء لك بذنبي فاغفر لي، فإنه لا يغفر الذنوب إلا أنت", 1, "سيد الاستغفار - البخاري"),
+              Z("رضيت بالله ربا، وبالإسلام دينا، وبمحمد صلى الله عليه وسلم نبيا", 3, "أبو داود والترمذي"),
+              Z("بسم الله الذي لا يضر مع اسمه شيء في الأرض ولا في السماء وهو السميع العليم", 3, "أبو داود والترمذي"),
+              Z("سبحان الله وبحمده", 100, "مسلم"),
+              Z(tahlil, 100, "البخاري ومسلم"))
+
+          val sections: Map<String, List<Z>> = linkedMapOf(
+              "☀️ أذكار الصباح" to listOf(kursi) + quls + Z("اللهم بك أصبحنا، وبك أمسينا، وبك نحيا، وبك نموت، وإليك النشور", 1, "الترمذي") + daily,
+              "🌙 أذكار المساء" to listOf(kursi) + quls + Z("اللهم بك أمسينا، وبك أصبحنا، وبك نحيا، وبك نموت، وإليك المصير", 1, "الترمذي") + daily + Z("أعوذ بكلمات الله التامات من شر ما خلق", 3, "مسلم"),
+              "😴 أذكار النوم" to listOf(Z("باسمك اللهم أموت وأحيا", 1, "البخاري"), kursi,
+                  Z("سبحان الله", 33, "البخاري ومسلم"), Z("الحمد لله", 33, "البخاري ومسلم"), Z("الله أكبر", 34, "البخاري ومسلم")),
+              "🌅 الاستيقاظ" to listOf(Z("الحمد لله الذي أحيانا بعد ما أماتنا وإليه النشور", 1, "البخاري")),
+              "🕌 بعد الصلاة" to listOf(Z("أستغفر الله", 3, "مسلم"),
+                  Z("اللهم أنت السلام ومنك السلام، تباركت يا ذا الجلال والإكرام", 1, "مسلم"),
+                  Z("سبحان الله", 33, "مسلم"), Z("الحمد لله", 33, "مسلم"), Z("الله أكبر", 33, "مسلم"),
+                  Z(tahlil, 1, "تمام المئة - مسلم"), kursi))
+          EOF
+
+          cat > $P/MainActivity.kt <<'EOF'
+          package com.azkar.sebha
+
+          import android.app.*
           import android.graphics.Color
           import android.graphics.drawable.GradientDrawable
-          import android.os.Bundle
-          import android.view.Gravity
-          import android.view.HapticFeedbackConstants
-          import android.view.View
+          import android.os.*
+          import android.view.*
           import android.widget.*
+          import java.text.SimpleDateFormat
+          import java.util.*
 
           class MainActivity : Activity() {
+              private val prefs by lazy { getSharedPreferences("app", MODE_PRIVATE) }
+              private lateinit var page: LinearLayout
+              private var atHome = true
+              private val dark get() = prefs.getBoolean("dark", false)
               private val green = Color.parseColor("#1B5E4A")
-              private val cream = Color.parseColor("#F7F3E8")
-              private lateinit var content: LinearLayout
-
-              private val tasbih = listOf("سبحان الله", "الحمد لله", "لا إله إلا الله",
+              private val phrases = listOf("سبحان الله", "الحمد لله", "لا إله إلا الله",
                   "الله أكبر", "أستغفر الله", "اللهم صل وسلم على نبينا محمد")
 
-              private val common = listOf(
-                  "رضيت بالله ربا، وبالإسلام دينا، وبمحمد صلى الله عليه وسلم نبيا" to 3,
-                  "بسم الله الذي لا يضر مع اسمه شيء في الأرض ولا في السماء وهو السميع العليم" to 3,
-                  "سبحان الله وبحمده" to 100,
-                  "أستغفر الله وأتوب إليه" to 100)
-              private val morning = listOf(
-                  "اللهم بك أصبحنا، وبك أمسينا، وبك نحيا، وبك نموت، وإليك النشور" to 1) + common
-              private val evening = listOf(
-                  "اللهم بك أمسينا، وبك أصبحنا، وبك نحيا، وبك نموت، وإليك المصير" to 1) + common
-
-              override fun onCreate(savedInstanceState: Bundle?) {
-                  super.onCreate(savedInstanceState)
-                  val root = column()
-                  root.layoutDirection = View.LAYOUT_DIRECTION_RTL
-                  root.setBackgroundColor(cream)
-                  val tabs = LinearLayout(this)
-                  listOf("السبحة" to { showSebha() },
-                      "الصباح" to { showAzkar(morning) },
-                      "المساء" to { showAzkar(evening) }).forEach { (name, action) ->
-                      val b = Button(this)
-                      b.text = name
-                      b.setOnClickListener { action() }
-                      tabs.addView(b, LinearLayout.LayoutParams(0, -2, 1f))
-                  }
-                  content = column()
-                  root.addView(tabs)
-                  root.addView(content, LinearLayout.LayoutParams(-1, 0, 1f))
-                  setContentView(root)
-                  showSebha()
+              override fun onCreate(b: Bundle?) {
+                  super.onCreate(b)
+                  Reminder.schedule(this)
+                  home()
               }
 
-              private fun showSebha() {
-                  content.removeAllViews()
-                  content.gravity = Gravity.CENTER
-                  val prefs = getSharedPreferences("sebha", MODE_PRIVATE)
-                  var index = prefs.getInt("index", 0)
-                  val title = label("", 26f)
-                  val counter = label("", 60f)
-                  counter.setTextColor(Color.WHITE)
-                  counter.background = GradientDrawable().apply {
-                      shape = GradientDrawable.OVAL
-                      setColor(green)
-                  }
-                  fun refresh() {
-                      title.text = tasbih[index]
-                      counter.text = prefs.getInt("count$index", 0).toString()
-                  }
-                  counter.setOnClickListener {
-                      it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                      prefs.edit().putInt("count$index", prefs.getInt("count$index", 0) + 1).apply()
-                      refresh()
-                  }
-                  val next = Button(this)
-                  next.text = "تغيير الذكر"
-                  next.setOnClickListener {
-                      index = (index + 1) % tasbih.size
-                      prefs.edit().putInt("index", index).apply()
-                      refresh()
-                  }
-                  val reset = Button(this)
-                  reset.text = "تصفير"
-                  reset.setOnClickListener {
-                      prefs.edit().putInt("count$index", 0).apply()
-                      refresh()
-                  }
-                  val size = (240 * resources.displayMetrics.density).toInt()
-                  content.addView(title)
-                  content.addView(counter, LinearLayout.LayoutParams(size, size))
-                  content.addView(next)
-                  content.addView(reset)
-                  refresh()
-              }
+              @Deprecated("back")
+              override fun onBackPressed() { if (atHome) finish() else home() }
 
-              private fun showAzkar(list: List<Pair<String, Int>>) {
-                  content.removeAllViews()
-                  content.gravity = Gravity.TOP
-                  val items = column()
-                  list.forEach { (text, total) ->
-                      var left = total
-                      val card = label("$text\n\nالمتبقي: $left", 20f)
-                      card.setBackgroundColor(Color.WHITE)
-                      card.setOnClickListener {
-                          if (left > 0) left--
-                          it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                          card.text = if (left > 0) "$text\n\nالمتبقي: $left" else "$text\n\n✓ تم"
-                          if (left == 0) card.alpha = 0.5f
-                      }
-                      val p = LinearLayout.LayoutParams(-1, -2)
-                      p.setMargins(24, 12, 24, 12)
-                      items.addView(card, p)
+              private fun screen(title: String, isHome: Boolean = false) {
+                  atHome = isHome
+                  page = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      layoutDirection = View.LAYOUT_DIRECTION_RTL
+                      setPadding(32, 32, 32, 32)
                   }
                   val scroll = ScrollView(this)
-                  scroll.addView(items)
-                  content.addView(scroll)
+                  scroll.isFillViewport = true
+                  scroll.setBackgroundColor(Color.parseColor(if (dark) "#101A17" else "#F7F3E8"))
+                  scroll.addView(page)
+                  setContentView(scroll)
+                  card(title, green, Color.WHITE, 26f)
               }
 
-              private fun column() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+              private fun card(text: String, bg: Int = Color.parseColor(if (dark) "#1D2B27" else "#FFFFFF"),
+                               fg: Int = if (dark) Color.WHITE else green,
+                               size: Float = prefs.getFloat("size", 20f),
+                               click: ((TextView) -> Unit)? = null): TextView {
+                  val v = TextView(this)
+                  v.text = text
+                  v.textSize = size
+                  v.setTextColor(fg)
+                  v.gravity = Gravity.CENTER
+                  v.setPadding(36, 36, 36, 36)
+                  v.background = GradientDrawable().apply { setColor(bg); cornerRadius = 40f }
+                  if (click != null) v.setOnClickListener {
+                      it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                      click(v)
+                  }
+                  val p = LinearLayout.LayoutParams(-1, -2)
+                  p.setMargins(0, 12, 0, 12)
+                  page.addView(v, p)
+                  return v
+              }
 
-              private fun label(value: String, size: Float) = TextView(this).apply {
-                  text = value
-                  textSize = size
-                  gravity = Gravity.CENTER
-                  setTextColor(green)
-                  setPadding(32, 32, 32, 32)
+              private fun home() {
+                  screen("أذكار وسبحة", true)
+                  sections.forEach { (name, list) -> card(name) { azkar(name, list) } }
+                  card("📿 السبحة") { sebha() }
+                  card("⭐ المفضلة") {
+                      val fav = prefs.getStringSet("fav", emptySet())!!
+                      azkar("⭐ المفضلة", sections.values.flatten().filter { it.t in fav }.distinctBy { it.t })
+                  }
+                  card("📊 الإحصائيات") { stats() }
+                  card("⚙️ الإعدادات") { settings() }
+              }
+
+              private fun azkar(name: String, list: List<Z>) {
+                  screen(name)
+                  card(if (list.isEmpty()) "اضغط مطولا على أي ذكر لإضافته هنا" else "اضغط للعد، واضغط مطولا للمفضلة", size = 14f)
+                  list.forEach { z ->
+                      var left = z.n
+                      fun body() = "${z.t}\n\n${z.s}\n" + if (left > 0) "المتبقي: $left" else "✓ تم"
+                      val v = card(body()) { if (left > 0) left--; it.text = body(); if (left == 0) it.alpha = 0.5f }
+                      v.setOnLongClickListener {
+                          val fav = prefs.getStringSet("fav", emptySet())!!.toMutableSet()
+                          val added = fav.add(z.t)
+                          if (!added) fav.remove(z.t)
+                          prefs.edit().putStringSet("fav", fav).apply()
+                          Toast.makeText(this, if (added) "أضيف للمفضلة" else "حذف من المفضلة", Toast.LENGTH_SHORT).show()
+                          true
+                      }
+                  }
+              }
+
+              private fun today() = "d" + SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())
+
+              private fun sebha() {
+                  screen("📿 السبحة")
+                  var i = prefs.getInt("index", 0)
+                  var count = 0
+                  val goal = prefs.getInt("goal", 100)
+                  fun info() = "$count\n\nهدف اليوم: ${prefs.getInt(today(), 0)} / $goal"
+                  val title = card(phrases[i])
+                  val counter = card(info(), green, Color.WHITE, 40f) {
+                      count++
+                      val d = prefs.getInt(today(), 0) + 1
+                      prefs.edit().putInt(today(), d).putInt("total", prefs.getInt("total", 0) + 1).apply()
+                      it.text = info()
+                      if (d == goal) Toast.makeText(this, "ما شاء الله، وصلت لهدف اليوم", Toast.LENGTH_LONG).show()
+                  }
+                  counter.minHeight = 600
+                  card("تغيير الذكر") {
+                      i = (i + 1) % phrases.size
+                      prefs.edit().putInt("index", i).apply()
+                      title.text = phrases[i]
+                      count = 0
+                      counter.text = info()
+                  }
+                  card("تصفير العداد") { count = 0; counter.text = info() }
+              }
+
+              private fun stats() {
+                  screen("📊 الإحصائيات")
+                  card("تسبيحات اليوم\n${prefs.getInt(today(), 0)}")
+                  card("إجمالي التسبيحات\n${prefs.getInt("total", 0)}")
+              }
+
+              private fun settings() {
+                  screen("⚙️ الإعدادات")
+                  card(if (dark) "الوضع النهاري" else "الوضع الليلي") { prefs.edit().putBoolean("dark", !dark).apply(); settings() }
+                  listOf("تكبير الخط" to 2f, "تصغير الخط" to -2f).forEach { (name, step) ->
+                      card(name) {
+                          prefs.edit().putFloat("size", (prefs.getFloat("size", 20f) + step).coerceIn(16f, 34f)).apply()
+                          settings()
+                      }
+                  }
+                  card("هدف السبحة: ${prefs.getInt("goal", 100)}") {
+                      val next = when (prefs.getInt("goal", 100)) { 100 -> 500; 500 -> 1000; else -> 100 }
+                      prefs.edit().putInt("goal", next).apply()
+                      settings()
+                  }
+                  val on = prefs.getBoolean("remind", false)
+                  card(if (on) "🔔 التنبيهات: مفعلة" else "🔕 التنبيهات: متوقفة") {
+                      if (!on && Build.VERSION.SDK_INT >= 33)
+                          requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 1)
+                      prefs.edit().putBoolean("remind", !on).apply()
+                      Reminder.schedule(this)
+                      settings()
+                  }
+                  listOf("الصباح", "المساء").forEachIndexed { id, name ->
+                      val h = prefs.getInt("h$id", if (id == 0) 6 else 17)
+                      val m = prefs.getInt("m$id", 0)
+                      card("وقت تذكير $name: " + String.format(Locale.US, "%02d:%02d", h, m)) {
+                          TimePickerDialog(this, { _, nh, nm ->
+                              prefs.edit().putInt("h$id", nh).putInt("m$id", nm).apply()
+                              Reminder.schedule(this)
+                              settings()
+                          }, h, m, false).show()
+                      }
+                  }
+              }
+          }
+          EOF
+      - name: Build
+        run: gradle assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: azkar-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+t
+              private var atHome = true
+              private val dark get() = prefs.getBoolean("dark", false)
+              private val green = Color.parseColor("#1B5E4A")
+              private val phrases = listOf("سبحان الله", "الحمد لله", "لا إله إلا الله",
+                  "الله أكبر", "أستغفر الله", "اللهم صل وسلم على نبينا محمد")
+
+              override fun onCreate(b: Bundle?) {
+                  super.onCreate(b)
+                  Reminder.schedule(this)
+                  home()
+              }
+
+              @Deprecated("back")
+              override fun onBackPressed() { if (atHome) finish() else home() }
+
+              private fun screen(title: String, isHome: Boolean = false) {
+                  atHome = isHome
+                  page = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      layoutDirection = View.LAYOUT_DIRECTION_RTL
+                      setPadding(32, 32, 32, 32)
+                  }
+                  val scroll = ScrollView(this)
+                  scroll.isFillViewport = true
+                  scroll.setBackgroundColor(Color.parseColor(if (dark) "#101A17" else "#F7F3E8"))
+                  scroll.addView(page)
+                  setContentView(scroll)
+                  card(title, green, Color.WHITE, 26f)
+              }
+
+              private fun card(text: String, bg: Int = Color.parseColor(if (dark) "#1D2B27" else "#FFFFFF"),
+                               fg: Int = if (dark) Color.WHITE else green,
+                               size: Float = prefs.getFloat("size", 20f),
+                               click: ((TextView) -> Unit)? = null): TextView {
+                  val v = TextView(this)
+                  v.text = text
+                  v.textSize = size
+                  v.setTextColor(fg)
+                  v.gravity = Gravity.CENTER
+                  v.setPadding(36, 36, 36, 36)
+                  v.background = GradientDrawable().apply { setColor(bg); cornerRadius = 40f }
+                  if (click != null) v.setOnClickListener {
+                      it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                      click(v)
+                  }
+                  val p = LinearLayout.LayoutParams(-1, -2)
+                  p.setMargins(0, 12, 0, 12)
+                  page.addView(v, p)
+                  return v
+              }
+
+              private fun home() {
+                  screen("أذكار وسبحة", true)
+                  sections.forEach { (name, list) -> card(name) { azkar(name, list) } }
+                  card("📿 السبحة") { sebha() }
+                  card("⭐ المفضلة") {
+                      val fav = prefs.getStringSet("fav", emptySet())!!
+                      azkar("⭐ المفضلة", sections.values.flatten().filter { it.t in fav }.distinctBy { it.t })
+                  }
+                  card("📊 الإحصائيات") { stats() }
+                  card("⚙️ الإعدادات") { settings() }
+              }
+
+              private fun azkar(name: String, list: List<Z>) {
+                  screen(name)
+                  card(if (list.isEmpty()) "اضغط مطولا على أي ذكر لإضافته هنا" else "اضغط للعد، واضغط مطولا للمفضلة", size = 14f)
+                  list.forEach { z ->
+                      var left = z.n
+                      fun body() = "${z.t}\n\n${z.s}\n" + if (left > 0) "المتبقي: $left" else "✓ تم"
+                      val v = card(body()) { if (left > 0) left--; it.text = body(); if (left == 0) it.alpha = 0.5f }
+                      v.setOnLongClickListener {
+                          val fav = prefs.getStringSet("fav", emptySet())!!.toMutableSet()
+                          val added = fav.add(z.t)
+                          if (!added) fav.remove(z.t)
+                          prefs.edit().putStringSet("fav", fav).apply()
+                          Toast.makeText(this, if (added) "أضيف للمفضلة" else "حذف من المفضلة", Toast.LENGTH_SHORT).show()
+                          true
+                      }
+                  }
+              }
+
+              private fun today() = "d" + SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())
+
+              private fun sebha() {
+                  screen("📿 السبحة")
+                  var i = prefs.getInt("index", 0)
+                  var count = 0
+                  val goal = prefs.getInt("goal", 100)
+                  fun info() = "$count\n\nهدف اليوم: ${prefs.getInt(today(), 0)} / $goal"
+                  val title = card(phrases[i])
+                  val counter = card(info(), green, Color.WHITE, 40f) {
+                      count++
+                      val d = prefs.getInt(today(), 0) + 1
+                      prefs.edit().putInt(today(), d).putInt("total", prefs.getInt("total", 0) + 1).apply()
+                      it.text = info()
+                      if (d == goal) Toast.makeText(this, "ما شاء الله، وصلت لهدف اليوم", Toast.LENGTH_LONG).show()
+                  }
+                  counter.minHeight = 600
+                  card("تغيير الذكر") {
+                      i = (i + 1) % phrases.size
+                      prefs.edit().putInt("index", i).apply()
+                      title.text = phrases[i]
+                      count = 0
+                      counter.text = info()
+                  }
+                  card("تصفير العداد") { count = 0; counter.text = info() }
+              }
+
+              private fun stats() {
+                  screen("📊 الإحصائيات")
+                  card("تسبيحات اليوم\n${prefs.getInt(today(), 0)}")
+                  card("إجمالي التسبيحات\n${prefs.getInt("total", 0)}")
+              }
+
+              private fun settings() {
+                  screen("⚙️ الإعدادات")
+                  card(if (dark) "الوضع النهاري" else "الوضع الليلي") { prefs.edit().putBoolean("dark", !dark).apply(); settings() }
+                  listOf("تكبير الخط" to 2f, "تصغير الخط" to -2f).forEach { (name, step) ->
+                      card(name) {
+                          prefs.edit().putFloat("size", (prefs.getFloat("size", 20f) + step).coerceIn(16f, 34f)).apply()
+                          settings()
+                      }
+                  }
+                  card("هدف السبحة: ${prefs.getInt("goal", 100)}") {
+                      val next = when (prefs.getInt("goal", 100)) { 100 -> 500; 500 -> 1000; else -> 100 }
+                      prefs.edit().putInt("goal", next).apply()
+                      settings()
+                  }
+                  val on = prefs.getBoolean("remind", false)
+                  card(if (on) "🔔 التنبيهات: مفعلة" else "🔕 التنبيهات: متوقفة") {
+                      if (!on && Build.VERSION.SDK_INT >= 33)
+                          requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 1)
+                      prefs.edit().putBoolean("remind", !on).apply()
+                      Reminder.schedule(this)
+                      settings()
+                  }
+                  listOf("الصباح", "المساء").forEachIndexed { id, name ->
+                      val h = prefs.getInt("h$id", if (id == 0) 6 else 17)
+                      val m = prefs.getInt("m$id", 0)
+                      card("وقت تذكير $name: " + String.format(Locale.US, "%02d:%02d", h, m)) {
+                          TimePickerDialog(this, { _, nh, nm ->
+                              prefs.edit().putInt("h$id", nh).putInt("m$id", nm).apply()
+                              Reminder.schedule(this)
+                              settings()
+                          }, h, m, false).show()
+                      }
+                  }
               }
           }
           EOF
