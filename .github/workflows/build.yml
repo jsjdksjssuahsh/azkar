@@ -44,8 +44,8 @@ jobs:
                   applicationId 'com.azkar.sebha'
                   minSdk 23
                   targetSdk 34
-                  versionCode 2
-                  versionName '2.0'
+                  versionCode 3
+                  versionName '3.0'
               }
               compileOptions {
                   sourceCompatibility JavaVersion.VERSION_17
@@ -91,6 +91,10 @@ jobs:
                       <intent-filter>
                           <action android:name="android.intent.action.BOOT_COMPLETED" />
                       </intent-filter>
+                  </receiver>
+                  <receiver android:name=".Widget" android:exported="true">
+                      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+                      <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info" />
                   </receiver>
               </application>
           </manifest>
@@ -143,36 +147,6 @@ jobs:
                   }
               }
           }
-          EOF
-
-          cat > $P/Data.kt <<'EOF'
-          package com.azkar.sebha
-
-          class Z(val t: String, val n: Int, val s: String)
-
-          private val kursi = Z("﴿اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ ۚ لَا تَأْخُذُهُ سِنَةٌ وَلَا نَوْمٌ ۚ لَهُ مَا فِي السَّمَاوَاتِ وَمَا فِي الْأَرْضِ ۗ مَنْ ذَا الَّذِي يَشْفَعُ عِنْدَهُ إِلَّا بِإِذْنِهِ ۚ يَعْلَمُ مَا بَيْنَ أَيْدِيهِمْ وَمَا خَلْفَهُمْ ۖ وَلَا يُحِيطُونَ بِشَيْءٍ مِنْ عِلْمِهِ إِلَّا بِمَا شَاءَ ۚ وَسِعَ كُرْسِيُّهُ السَّمَاوَاتِ وَالْأَرْضَ ۖ وَلَا يَئُودُهُ حِفْظُهُمَا ۚ وَهُوَ الْعَلِيُّ الْعَظِيمُ﴾", 1, "البقرة 255")
-          private val quls = listOf(
-              Z("﴿قُلْ هُوَ اللَّهُ أَحَدٌ ۝ اللَّهُ الصَّمَدُ ۝ لَمْ يَلِدْ وَلَمْ يُولَدْ ۝ وَلَمْ يَكُنْ لَهُ كُفُوًا أَحَدٌ﴾", 3, "سورة الإخلاص - أبو داود والترمذي"),
-              Z("﴿قُلْ أَعُوذُ بِرَبِّ الْفَلَقِ ۝ مِنْ شَرِّ مَا خَلَقَ ۝ وَمِنْ شَرِّ غَاسِقٍ إِذَا وَقَبَ ۝ وَمِنْ شَرِّ النَّفَّاثَاتِ فِي الْعُقَدِ ۝ وَمِنْ شَرِّ حَاسِدٍ إِذَا حَسَدَ﴾", 3, "سورة الفلق - أبو داود والترمذي"),
-              Z("﴿قُلْ أَعُوذُ بِرَبِّ النَّاسِ ۝ مَلِكِ النَّاسِ ۝ إِلَٰهِ النَّاسِ ۝ مِنْ شَرِّ الْوَسْوَاسِ الْخَنَّاسِ ۝ الَّذِي يُوَسْوِسُ فِي صُدُورِ النَّاسِ ۝ مِنَ الْجِنَّةِ وَالنَّاسِ﴾", 3, "سورة الناس - أبو داود والترمذي"))
-          private val tahlil = "لا إله إلا الله وحده لا شريك له، له الملك وله الحمد وهو على كل شيء قدير"
-          private val daily = listOf(
-              Z("اللهم أنت ربي لا إله إلا أنت، خلقتني وأنا عبدك، وأنا على عهدك ووعدك ما استطعت، أعوذ بك من شر ما صنعت، أبوء لك بنعمتك علي، وأبوء لك بذنبي فاغفر لي، فإنه لا يغفر الذنوب إلا أنت", 1, "سيد الاستغفار - البخاري"),
-              Z("رضيت بالله ربا، وبالإسلام دينا، وبمحمد صلى الله عليه وسلم نبيا", 3, "أبو داود والترمذي"),
-              Z("بسم الله الذي لا يضر مع اسمه شيء في الأرض ولا في السماء وهو السميع العليم", 3, "أبو داود والترمذي"),
-              Z("سبحان الله وبحمده", 100, "مسلم"),
-              Z(tahlil, 100, "البخاري ومسلم"))
-
-          val sections: Map<String, List<Z>> = linkedMapOf(
-              "☀️ أذكار الصباح" to listOf(kursi) + quls + Z("اللهم بك أصبحنا، وبك أمسينا، وبك نحيا، وبك نموت، وإليك النشور", 1, "الترمذي") + daily,
-              "🌙 أذكار المساء" to listOf(kursi) + quls + Z("اللهم بك أمسينا، وبك أصبحنا، وبك نحيا، وبك نموت، وإليك المصير", 1, "الترمذي") + daily + Z("أعوذ بكلمات الله التامات من شر ما خلق", 3, "مسلم"),
-              "😴 أذكار النوم" to listOf(Z("باسمك اللهم أموت وأحيا", 1, "البخاري"), kursi,
-                  Z("سبحان الله", 33, "البخاري ومسلم"), Z("الحمد لله", 33, "البخاري ومسلم"), Z("الله أكبر", 34, "البخاري ومسلم")),
-              "🌅 الاستيقاظ" to listOf(Z("الحمد لله الذي أحيانا بعد ما أماتنا وإليه النشور", 1, "البخاري")),
-              "🕌 بعد الصلاة" to listOf(Z("أستغفر الله", 3, "مسلم"),
-                  Z("اللهم أنت السلام ومنك السلام، تباركت يا ذا الجلال والإكرام", 1, "مسلم"),
-                  Z("سبحان الله", 33, "مسلم"), Z("الحمد لله", 33, "مسلم"), Z("الله أكبر", 33, "مسلم"),
-                  Z(tahlil, 1, "تمام المئة - مسلم"), kursi))
           EOF
 
           cat > $P/MainActivity.kt <<'EOF'
@@ -230,7 +204,16 @@ jobs:
                   v.setTextColor(fg)
                   v.gravity = Gravity.CENTER
                   v.setPadding(36, 36, 36, 36)
-                  v.background = GradientDrawable().apply { setColor(bg); cornerRadius = 40f }
+                  v.typeface = android.graphics.Typeface.createFromAsset(assets, "amiri.ttf")
+                  v.elevation = 6f
+                  v.alpha = 0f
+                  v.translationY = 40f
+                  v.animate().alpha(1f).translationY(0f).setDuration(250).start()
+                  v.background = GradientDrawable().apply {
+                      if (bg == green) { colors = intArrayOf(green, Color.parseColor("#2E8B6E")) } else setColor(bg)
+                      cornerRadius = 48f
+                      setStroke(2, Color.parseColor("#E8C66A"))
+                  }
                   if (click != null) v.setOnClickListener {
                       it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
                       click(v)
@@ -339,6 +322,89 @@ jobs:
                   }
               }
           }
+          EOF
+      - name: Extras
+        run: |
+          P=app/src/main/java/com/azkar/sebha
+          mkdir -p app/src/main/assets app/src/main/res/layout app/src/main/res/xml
+          curl -fsSL -o app/src/main/assets/amiri.ttf https://raw.githubusercontent.com/google/fonts/main/ofl/amiri/Amiri-Regular.ttf
+
+          cat > app/src/main/res/layout/widget.xml <<'EOF'
+          <TextView xmlns:android="http://schemas.android.com/apk/res/android"
+              android:id="@+id/text" android:layout_width="match_parent" android:layout_height="match_parent"
+              android:background="#1B5E4A" android:textColor="#FFFFFF" android:textSize="18sp"
+              android:gravity="center" android:padding="12dp" />
+          EOF
+
+          cat > app/src/main/res/xml/widget_info.xml <<'EOF'
+          <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+              android:minWidth="250dp" android:minHeight="80dp"
+              android:updatePeriodMillis="1800000" android:initialLayout="@layout/widget"
+              android:resizeMode="horizontal|vertical" />
+          EOF
+
+          cat > $P/Widget.kt <<'EOF'
+          package com.azkar.sebha
+
+          import android.app.PendingIntent
+          import android.appwidget.*
+          import android.content.*
+          import android.widget.RemoteViews
+
+          class Widget : AppWidgetProvider() {
+              override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) {
+                  val v = RemoteViews(c.packageName, R.layout.widget)
+                  v.setTextViewText(R.id.text, sections.values.flatten().filter { it.t.length < 100 }.random().t)
+                  val i = Intent(c, Widget::class.java).setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE)
+                      .putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids)
+                  v.setOnClickPendingIntent(R.id.text, PendingIntent.getBroadcast(c, 9, i,
+                      PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+                  m.updateAppWidget(ids, v)
+              }
+          }
+          EOF
+
+          cat > $P/Data.kt <<'EOF'
+          package com.azkar.sebha
+
+          class Z(val t: String, val n: Int, val s: String)
+
+          private val kursi = Z("﴿اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ ۚ لَا تَأْخُذُهُ سِنَةٌ وَلَا نَوْمٌ ۚ لَهُ مَا فِي السَّمَاوَاتِ وَمَا فِي الْأَرْضِ ۗ مَنْ ذَا الَّذِي يَشْفَعُ عِنْدَهُ إِلَّا بِإِذْنِهِ ۚ يَعْلَمُ مَا بَيْنَ أَيْدِيهِمْ وَمَا خَلْفَهُمْ ۖ وَلَا يُحِيطُونَ بِشَيْءٍ مِنْ عِلْمِهِ إِلَّا بِمَا شَاءَ ۚ وَسِعَ كُرْسِيُّهُ السَّمَاوَاتِ وَالْأَرْضَ ۖ وَلَا يَئُودُهُ حِفْظُهُمَا ۚ وَهُوَ الْعَلِيُّ الْعَظِيمُ﴾", 1, "البقرة 255")
+          private val quls = listOf(
+              Z("﴿قُلْ هُوَ اللَّهُ أَحَدٌ ۝ اللَّهُ الصَّمَدُ ۝ لَمْ يَلِدْ وَلَمْ يُولَدْ ۝ وَلَمْ يَكُنْ لَهُ كُفُوًا أَحَدٌ﴾", 3, "الإخلاص"),
+              Z("﴿قُلْ أَعُوذُ بِرَبِّ الْفَلَقِ ۝ مِنْ شَرِّ مَا خَلَقَ ۝ وَمِنْ شَرِّ غَاسِقٍ إِذَا وَقَبَ ۝ وَمِنْ شَرِّ النَّفَّاثَاتِ فِي الْعُقَدِ ۝ وَمِنْ شَرِّ حَاسِدٍ إِذَا حَسَدَ﴾", 3, "الفلق"),
+              Z("﴿قُلْ أَعُوذُ بِرَبِّ النَّاسِ ۝ مَلِكِ النَّاسِ ۝ إِلَٰهِ النَّاسِ ۝ مِنْ شَرِّ الْوَسْوَاسِ الْخَنَّاسِ ۝ الَّذِي يُوَسْوِسُ فِي صُدُورِ النَّاسِ ۝ مِنَ الْجِنَّةِ وَالنَّاسِ﴾", 3, "الناس"))
+          private val tahlil = "لَا إِلَٰهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَىٰ كُلِّ شَيْءٍ قَدِيرٌ"
+          private val daily = listOf(
+              Z("اللَّهُمَّ أَنْتَ رَبِّي لَا إِلَٰهَ إِلَّا أَنْتَ، خَلَقْتَنِي وَأَنَا عَبْدُكَ، وَأَنَا عَلَىٰ عَهْدِكَ وَوَعْدِكَ مَا اسْتَطَعْتُ، أَعُوذُ بِكَ مِنْ شَرِّ مَا صَنَعْتُ، أَبُوءُ لَكَ بِنِعْمَتِكَ عَلَيَّ، وَأَبُوءُ لَكَ بِذَنْبِي فَاغْفِرْ لِي، فَإِنَّهُ لَا يَغْفِرُ الذُّنُوبَ إِلَّا أَنْتَ", 1, "البخاري"),
+              Z("رَضِيتُ بِاللَّهِ رَبًّا، وَبِالْإِسْلَامِ دِينًا، وَبِمُحَمَّدٍ صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ نَبِيًّا", 3, "أبو داود والترمذي"),
+              Z("بِسْمِ اللَّهِ الَّذِي لَا يَضُرُّ مَعَ اسْمِهِ شَيْءٌ فِي الْأَرْضِ وَلَا فِي السَّمَاءِ وَهُوَ السَّمِيعُ الْعَلِيمُ", 3, "أبو داود والترمذي"),
+              Z("سُبْحَانَ اللَّهِ وَبِحَمْدِهِ", 100, "مسلم"),
+              Z(tahlil, 100, "مائة مرة في اليوم - البخاري ومسلم"))
+          private val s33 = Z("سُبْحَانَ اللَّهِ", 33, "مسلم")
+          private val h33 = Z("الْحَمْدُ لِلَّهِ", 33, "مسلم")
+
+          val sections: Map<String, List<Z>> = linkedMapOf(
+              "☀️ أذكار الصباح" to listOf(kursi) + quls + Z("اللَّهُمَّ بِكَ أَصْبَحْنَا، وَبِكَ أَمْسَيْنَا، وَبِكَ نَحْيَا، وَبِكَ نَمُوتُ، وَإِلَيْكَ النُّشُورُ", 1, "الترمذي") + daily,
+              "🌙 أذكار المساء" to listOf(kursi) + quls + Z("اللَّهُمَّ بِكَ أَمْسَيْنَا، وَبِكَ أَصْبَحْنَا، وَبِكَ نَحْيَا، وَبِكَ نَمُوتُ، وَإِلَيْكَ الْمَصِيرُ", 1, "الترمذي") + daily + Z("أَعُوذُ بِكَلِمَاتِ اللَّهِ التَّامَّاتِ مِنْ شَرِّ مَا خَلَقَ", 3, "مسلم"),
+              "😴 أذكار النوم" to listOf(Z("بِاسْمِكَ اللَّهُمَّ أَمُوتُ وَأَحْيَا", 1, "البخاري"), kursi, s33, h33, Z("اللَّهُ أَكْبَرُ", 34, "البخاري ومسلم")),
+              "🌅 الاستيقاظ" to listOf(Z("الْحَمْدُ لِلَّهِ الَّذِي أَحْيَانَا بَعْدَ مَا أَمَاتَنَا وَإِلَيْهِ النُّشُورُ", 1, "البخاري")),
+              "🕌 بعد الصلاة" to listOf(Z("أَسْتَغْفِرُ اللَّهَ", 3, "مسلم"),
+                  Z("اللَّهُمَّ أَنْتَ السَّلَامُ وَمِنْكَ السَّلَامُ، تَبَارَكْتَ يَا ذَا الْجَلَالِ وَالْإِكْرَامِ", 1, "مسلم"),
+                  s33, h33, Z("اللَّهُ أَكْبَرُ", 33, "مسلم"), Z(tahlil, 1, "مسلم"), kursi),
+              "🚪 المسجد" to listOf(Z("اللَّهُمَّ افْتَحْ لِي أَبْوَابَ رَحْمَتِكَ", 1, "عند الدخول - مسلم"),
+                  Z("اللَّهُمَّ إِنِّي أَسْأَلُكَ مِنْ فَضْلِكَ", 1, "عند الخروج - مسلم")),
+              "🍽️ الطعام" to listOf(Z("بِسْمِ اللَّهِ", 1, "قبل الأكل - أبو داود والترمذي"),
+                  Z("الْحَمْدُ لِلَّهِ الَّذِي أَطْعَمَنِي هَٰذَا وَرَزَقَنِيهِ مِنْ غَيْرِ حَوْلٍ مِنِّي وَلَا قُوَّةٍ", 1, "بعد الأكل - أبو داود والترمذي")),
+              "✈️ السفر" to listOf(Z("اللَّهُ أَكْبَرُ", 3, "مسلم"),
+                  Z("﴿سُبْحَانَ الَّذِي سَخَّرَ لَنَا هَٰذَا وَمَا كُنَّا لَهُ مُقْرِنِينَ ۝ وَإِنَّا إِلَىٰ رَبِّنَا لَمُنْقَلِبُونَ﴾", 1, "الزخرف 13-14"),
+                  Z("اللَّهُمَّ إِنَّا نَسْأَلُكَ فِي سَفَرِنَا هَٰذَا الْبِرَّ وَالتَّقْوَىٰ، وَمِنَ الْعَمَلِ مَا تَرْضَىٰ، اللَّهُمَّ هَوِّنْ عَلَيْنَا سَفَرَنَا هَٰذَا وَاطْوِ عَنَّا بُعْدَهُ، اللَّهُمَّ أَنْتَ الصَّاحِبُ فِي السَّفَرِ، وَالْخَلِيفَةُ فِي الْأَهْلِ، اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنْ وَعْثَاءِ السَّفَرِ، وَكَآبَةِ الْمَنْظَرِ، وَسُوءِ الْمُنْقَلَبِ فِي الْمَالِ وَالْأَهْلِ", 1, "مسلم")),
+              "📖 أدعية قرآنية" to listOf(
+                  Z("﴿رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ﴾", 1, "البقرة 201"),
+                  Z("﴿رَبَّنَا لَا تُزِغْ قُلُوبَنَا بَعْدَ إِذْ هَدَيْتَنَا وَهَبْ لَنَا مِنْ لَدُنْكَ رَحْمَةً ۚ إِنَّكَ أَنْتَ الْوَهَّابُ﴾", 1, "آل عمران 8"),
+                  Z("﴿رَبِّ اجْعَلْنِي مُقِيمَ الصَّلَاةِ وَمِنْ ذُرِّيَّتِي ۚ رَبَّنَا وَتَقَبَّلْ دُعَاءِ﴾", 1, "إبراهيم 40"),
+                  Z("﴿رَبِّ زِدْنِي عِلْمًا﴾", 1, "طه 114"),
+                  Z("﴿لَا إِلَٰهَ إِلَّا أَنْتَ سُبْحَانَكَ إِنِّي كُنْتُ مِنَ الظَّالِمِينَ﴾", 1, "الأنبياء 87")))
           EOF
       - name: Build
         run: gradle assembleDebug --no-daemon
