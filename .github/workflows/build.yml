@@ -1,0 +1,205 @@
+name: Build APK
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Create project
+        run: |
+          mkdir -p app/src/main/java/com/azkar/sebha
+
+          cat > settings.gradle <<'EOF'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+          include ':app'
+          EOF
+
+          cat > build.gradle <<'EOF'
+          plugins {
+              id 'com.android.application' version '8.5.2' apply false
+              id 'org.jetbrains.kotlin.android' version '1.9.24' apply false
+          }
+          EOF
+
+          cat > app/build.gradle <<'EOF'
+          plugins {
+              id 'com.android.application'
+              id 'org.jetbrains.kotlin.android'
+          }
+          android {
+              namespace 'com.azkar.sebha'
+              compileSdk 34
+              defaultConfig {
+                  applicationId 'com.azkar.sebha'
+                  minSdk 23
+                  targetSdk 34
+                  versionCode 1
+                  versionName '1.0'
+              }
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+              kotlinOptions { jvmTarget = '17' }
+          }
+          EOF
+
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <application
+                  android:label="أذكار وسبحة"
+                  android:supportsRtl="true"
+                  android:theme="@android:style/Theme.Material.Light.NoActionBar">
+                  <activity android:name=".MainActivity" android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+
+          cat > app/src/main/java/com/azkar/sebha/MainActivity.kt <<'EOF'
+          package com.azkar.sebha
+
+          import android.app.Activity
+          import android.graphics.Color
+          import android.graphics.drawable.GradientDrawable
+          import android.os.Bundle
+          import android.view.Gravity
+          import android.view.HapticFeedbackConstants
+          import android.view.View
+          import android.widget.*
+
+          class MainActivity : Activity() {
+              private val green = Color.parseColor("#1B5E4A")
+              private val cream = Color.parseColor("#F7F3E8")
+              private lateinit var content: LinearLayout
+
+              private val tasbih = listOf("سبحان الله", "الحمد لله", "لا إله إلا الله",
+                  "الله أكبر", "أستغفر الله", "اللهم صل وسلم على نبينا محمد")
+
+              private val common = listOf(
+                  "رضيت بالله ربا، وبالإسلام دينا، وبمحمد صلى الله عليه وسلم نبيا" to 3,
+                  "بسم الله الذي لا يضر مع اسمه شيء في الأرض ولا في السماء وهو السميع العليم" to 3,
+                  "سبحان الله وبحمده" to 100,
+                  "أستغفر الله وأتوب إليه" to 100)
+              private val morning = listOf(
+                  "اللهم بك أصبحنا، وبك أمسينا، وبك نحيا، وبك نموت، وإليك النشور" to 1) + common
+              private val evening = listOf(
+                  "اللهم بك أمسينا، وبك أصبحنا، وبك نحيا، وبك نموت، وإليك المصير" to 1) + common
+
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  val root = column()
+                  root.layoutDirection = View.LAYOUT_DIRECTION_RTL
+                  root.setBackgroundColor(cream)
+                  val tabs = LinearLayout(this)
+                  listOf("السبحة" to { showSebha() },
+                      "الصباح" to { showAzkar(morning) },
+                      "المساء" to { showAzkar(evening) }).forEach { (name, action) ->
+                      val b = Button(this)
+                      b.text = name
+                      b.setOnClickListener { action() }
+                      tabs.addView(b, LinearLayout.LayoutParams(0, -2, 1f))
+                  }
+                  content = column()
+                  root.addView(tabs)
+                  root.addView(content, LinearLayout.LayoutParams(-1, 0, 1f))
+                  setContentView(root)
+                  showSebha()
+              }
+
+              private fun showSebha() {
+                  content.removeAllViews()
+                  content.gravity = Gravity.CENTER
+                  val prefs = getSharedPreferences("sebha", MODE_PRIVATE)
+                  var index = prefs.getInt("index", 0)
+                  val title = label("", 26f)
+                  val counter = label("", 60f)
+                  counter.setTextColor(Color.WHITE)
+                  counter.background = GradientDrawable().apply {
+                      shape = GradientDrawable.OVAL
+                      setColor(green)
+                  }
+                  fun refresh() {
+                      title.text = tasbih[index]
+                      counter.text = prefs.getInt("count$index", 0).toString()
+                  }
+                  counter.setOnClickListener {
+                      it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                      prefs.edit().putInt("count$index", prefs.getInt("count$index", 0) + 1).apply()
+                      refresh()
+                  }
+                  val next = Button(this)
+                  next.text = "تغيير الذكر"
+                  next.setOnClickListener {
+                      index = (index + 1) % tasbih.size
+                      prefs.edit().putInt("index", index).apply()
+                      refresh()
+                  }
+                  val reset = Button(this)
+                  reset.text = "تصفير"
+                  reset.setOnClickListener {
+                      prefs.edit().putInt("count$index", 0).apply()
+                      refresh()
+                  }
+                  val size = (240 * resources.displayMetrics.density).toInt()
+                  content.addView(title)
+                  content.addView(counter, LinearLayout.LayoutParams(size, size))
+                  content.addView(next)
+                  content.addView(reset)
+                  refresh()
+              }
+
+              private fun showAzkar(list: List<Pair<String, Int>>) {
+                  content.removeAllViews()
+                  content.gravity = Gravity.TOP
+                  val items = column()
+                  list.forEach { (text, total) ->
+                      var left = total
+                      val card = label("$text\n\nالمتبقي: $left", 20f)
+                      card.setBackgroundColor(Color.WHITE)
+                      card.setOnClickListener {
+                          if (left > 0) left--
+                          it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                          card.text = if (left > 0) "$text\n\nالمتبقي: $left" else "$text\n\n✓ تم"
+                          if (left == 0) card.alpha = 0.5f
+                      }
+                      val p = LinearLayout.LayoutParams(-1, -2)
+                      p.setMargins(24, 12, 24, 12)
+                      items.addView(card, p)
+                  }
+                  val scroll = ScrollView(this)
+                  scroll.addView(items)
+                  content.addView(scroll)
+              }
+
+              private fun column() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+
+              private fun label(value: String, size: Float) = TextView(this).apply {
+                  text = value
+                  textSize = size
+                  gravity = Gravity.CENTER
+                  setTextColor(green)
+                  setPadding(32, 32, 32, 32)
+              }
+          }
+          EOF
+      - name: Build
+        run: gradle assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: azkar-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
